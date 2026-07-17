@@ -1,0 +1,4 @@
+id,mode,year,question,expected_status
+R01,single,2025,董事长最喜欢什么颜色？,insufficient_evidence
+R02,single,2025,公司有没有在火星开展业务？,insufficient_evidence
+R03,single,2025,2025年上海每个月的天气怎么样？,insufficient_evidence

@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.streamlit/secrets.toml
+.venv/
+__pycache__/
+*.pyc
+tmp/
+
+# 原始报告体积较大，默认不提交到代码仓库。
+data/raw/*.pdf
+
+# 可以重新生成的处理结果和向量索引。
+data/processed/*
+!data/processed/.gitkeep
+data/index/*
+!data/index/.gitkeep
+!data/index/bm25_index.json

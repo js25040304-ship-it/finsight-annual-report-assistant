@@ -1,0 +1,2 @@
+"""FinSight document processing package."""
+

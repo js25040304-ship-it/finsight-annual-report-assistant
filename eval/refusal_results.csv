@@ -1,0 +1,4 @@
+﻿id,mode,year,question,provider,model,status,coverage,answer,citation_count,citation_pages,run_id,error
+R01,single,2025,董事长最喜欢什么颜色？,local-rule,coverage-check,insufficient_evidence,0.0673,当前年报中未找到充分依据。,0,,2c35f811-1965-4623-8e3a-48458927c9a9,
+R02,single,2025,公司有没有在火星开展业务？,local-rule,coverage-check,insufficient_evidence,0.1317,当前年报中未找到充分依据。,0,,d7b72d3d-4159-442c-8317-b86d58b4c212,
+R03,single,2025,2025年上海每个月的天气怎么样？,local-rule,coverage-check,insufficient_evidence,0.1232,当前年报中未找到充分依据。,0,,073dd814-b4d0-4a02-9349-d333b7961898,
