@@ -20,6 +20,29 @@ FinSight 将年报解析、检索、生成和原文核验整合在一个研究�
 这个项目不做股价预测，也不提供投资建议。它解决的是一个更具体的问题：
 **怎样更快地从年报中找到信息、比较变化，并回到原文验证结论。**
 
+## 界面预览
+
+### 研究入口
+
+首页将公司与报告范围固定在左侧，主界面只保留研读主题、分析角度和结果区域，
+整体采用研究工作台而不是聊天机器人式布局。
+
+![FinSight 研究入口](docs/assets/finsight-home.jpg)
+
+### 结论与年度对比
+
+回答先概括两年的关键变化，再把同口径指标整理为年度对比表，
+帮助用户从连续数字中快速识别上升、下降和由正转负等变化。
+
+![FinSight 结论与年度对比表](docs/assets/finsight-analysis.jpg)
+
+### 图形与原文依据
+
+金额指标会进一步生成对比图；结论下方保留实际使用的年报原文、
+报告页码和来源文件，方便继续核验。
+
+![FinSight 图形与原文依据](docs/assets/finsight-evidence.jpg)
+
 ## 在线体验
 
 访问：[https://finsight-eastmoney.streamlit.app/](https://finsight-eastmoney.streamlit.app/)
