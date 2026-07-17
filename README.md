@@ -4,6 +4,8 @@ FinSight 是胡莺心独立完成的年度报告研读项目。当前版本基�
 2024—2025 年年度报告，提供固定主题研读、自由提问、跨年对照、
 结构化表格与可核验的原文依据。
 
+**在线体验：** [finsight-eastmoney.streamlit.app](https://finsight-eastmoney.streamlit.app/)
+
 ## 当前项目范围
 
 当前版本处理东方财富（300059）的两份公开年报：
@@ -78,7 +80,7 @@ finsight-annual-report-assistant/
 - [x] 运行评测并记录真实结果
 - [x] 完成 Streamlit Demo 界面
 - [x] 完善 README
-- [ ] 完成线上部署
+- [x] 完成线上部署
 - [ ] 整理项目说明 PDF 和简历描述
 
 阶段 0 的实际验证结果见
