@@ -4,6 +4,7 @@
 > 当前版本聚焦东方财富（300059）2024—2025 年年度报告，由胡莺心独立完成。
 
 [在线体验](https://finsight-eastmoney.streamlit.app/) ·
+[项目说明 PDF](output/pdf/finsight-project-introduction.pdf) ·
 [产品需求](docs/product-requirements.md) ·
 [RAG 实现与评测](docs/stage-3-rag.md) ·
 [界面说明](docs/stage-5-interface.md)
@@ -392,4 +393,3 @@ DEEPSEEK_MODEL = "deepseek-v4-flash"
 ## 作者
 
 **胡莺心**
-
