@@ -370,4 +370,3 @@ DEEPSEEK_MODEL = "deepseek-v4-flash"
 
 **胡莺心**
 
-本项目用于展示金融文本处理、RAG 产品设计、评测验证和 Streamlit 应用实现能力。
