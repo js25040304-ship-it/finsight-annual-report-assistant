@@ -12,7 +12,7 @@ import streamlit as st
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
+if sys.path[0] != str(PROJECT_ROOT):
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.rag import (
@@ -30,6 +30,7 @@ from src.intents import (
     topic_question,
     topic_retrieval_query,
 )
+from app.multimodal_ui import render_multimodal
 
 
 INDEX_PATH = PROJECT_ROOT / "data/index/bm25_index.json"
@@ -112,7 +113,7 @@ def render_sidebar() -> str:
         st.markdown('<p class="sidebar-label">使用方式</p>', unsafe_allow_html=True)
         entry_mode = st.radio(
             "选择使用方式",
-            ["快速研读", "自由提问"],
+            ["快速研读", "自由提问", "多模态研读"],
             label_visibility="collapsed",
         )
         st.markdown(
@@ -511,6 +512,9 @@ def main() -> None:
 
     render_header()
     entry_mode = render_sidebar()
+    if entry_mode == "多模态研读":
+        render_multimodal()
+        return
     if entry_mode == "快速研读":
         years, request = render_quick_research()
     else:

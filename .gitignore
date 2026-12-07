@@ -8,6 +8,9 @@ tmp/
 
 # 原始报告体积较大，默认不提交到代码仓库。
 data/raw/*.pdf
+# 两份公开年报用于多模态研读的原文页面渲染（无需线上下载）。
+!data/raw/eastmoney_2024_annual_report.pdf
+!data/raw/eastmoney_2025_annual_report.pdf
 
 # 可以重新生成的处理结果和向量索引。
 data/processed/*
@@ -15,3 +18,4 @@ data/processed/*
 data/index/*
 !data/index/.gitkeep
 !data/index/bm25_index.json
+!data/index/multimodal_tables.json
