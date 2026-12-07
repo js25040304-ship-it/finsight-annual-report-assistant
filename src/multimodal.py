@@ -112,9 +112,22 @@ def visual_index(corpus: dict) -> dict:
     ])
 
 
+def normalize_financial_query(question: str) -> str:
+    """Expand common everyday financial terms into report disclosure terminology."""
+    for alias, full in (
+        ("归母净利润", "归属于上市公司股东的净利润"),
+        ("扣非净利润", "扣除非经常性损益的净利润"),
+        ("营收", "营业总收入"),
+        ("ROE", "加权平均净资产收益率"),
+    ):
+        question = question.replace(alias, full)
+    return question
+
+
 def retrieve_pages(question: str, years: list[int], corpus: dict, text_index: dict,
                    structured_index: dict, *, mode: str = "mixed") -> list[dict]:
     """Rank independently by year; fuse ranked page hits, not raw incompatible scores."""
+    question = normalize_financial_query(question)
     results = []
     for year in years:
         ranked: dict[int, float] = {}

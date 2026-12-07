@@ -81,6 +81,12 @@ class MultimodalTests(TestCase):
         for year in (2024, 2025):
             self.assertEqual(next(p for p in results if p["year"] == year)["page"], 7)
         self.assertTrue(render_page(2025, 7).startswith(b"\xff\xd8"))
+        results = retrieve_pages(
+            "比较两年营业总收入与归母净利润", [2024, 2025],
+            corpus, build_index([]), table_index(corpus), mode="table",
+        )
+        for year in (2024, 2025):
+            self.assertEqual(next(p for p in results if p["year"] == year)["page"], 7)
 
     def test_real_visual_descriptions_are_searchable(self):
         corpus = load_corpus()
