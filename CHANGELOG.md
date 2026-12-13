@@ -4,6 +4,14 @@
 
 日期按 Git 提交日记录。同一天的工作按功能合并说明。下列哈希指向代码或交付物提交，尚未发布版本标签。
 
+## 2026-12-13 · 第二阶段财务工具调用
+
+[实现 b0c48ba](https://github.com/js25040304-ship-it/finsight-annual-report-assistant/commit/b0c48ba60cde36c0ccd61f57b7a977c85f7b4d22) · [改进记录](docs/improvement-record.md#financial-tools) · [复测](docs/verification.md#phase2)
+
+- 新增单年查询、两年比较与剔除投资收益的税前测算，覆盖合并利润表十个项目。
+- 从原表核对上年数和利润勾稽关系。展示差额、同比、引文和在线执行步骤。
+- 离线提供同口径示例。线上工具选择使用模拟响应验证，实际模型表现待测。
+
 ## 2026-12-13 · 研究工作台第一阶段
 
 [代码 54d3305](https://github.com/js25040304-ship-it/finsight-annual-report-assistant/commit/54d3305d4234da3f1efd30e6c77711b4571b19fb) · [与上一版本比较](https://github.com/js25040304-ship-it/finsight-annual-report-assistant/compare/82927e4...54d3305) · [运行说明](workbench/README.md)
