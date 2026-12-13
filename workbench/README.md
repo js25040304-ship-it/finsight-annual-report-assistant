@@ -2,6 +2,8 @@
 
 独立于 Streamlit 的研究工作台，覆盖东方财富 2024、2025 年年报。构建后可离线查看指标、定位原表及搜索正文。打开外部来源和使用可选的 DeepSeek 问答需要网络连接。
 
+[项目首页](../README.md) · [版本历史](../CHANGELOG.md) · [详细改进记录](../docs/improvement-record.md) · [回归测试](../docs/verification.md)
+
 ## 本地构建
 
 从仓库根目录启动，使用已安装 requirements.txt 的 Python 环境和 Node.js 22 或更高版本。

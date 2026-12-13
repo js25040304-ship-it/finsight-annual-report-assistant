@@ -3,7 +3,9 @@
 > 一款面向上市公司年报阅读场景的可核验分析工具。<br>
 > 当前版本聚焦东方财富（300059）2024—2025 年年度报告，由胡莺心独立完成。
 
-[在线体验](https://finsight-eastmoney.streamlit.app/) ·
+[更新日志](CHANGELOG.md) ·
+[改进记录](docs/improvement-record.md) ·
+[Streamlit 在线体验](https://finsight-eastmoney.streamlit.app/) ·
 [项目说明 PDF](output/pdf/finsight-project-introduction.pdf) ·
 [产品需求](docs/product-requirements.md) ·
 [RAG 实现与评测](docs/stage-3-rag.md) ·
@@ -21,7 +23,47 @@ FinSight 将年报解析、检索、生成和原文核验整合在一个研究�
 这个项目不做股价预测，也不提供投资建议。它解决的是一个更具体的问题：
 **怎样更快地从年报中找到信息、比较变化，并回到原文验证结论。**
 
-## 界面预览
+## 从哪里开始
+
+| 需要完成的任务 | 推荐入口 | 运行条件 |
+|---|---|---|
+| 在线试用快速研读、自由提问或选页视觉分析 | [Streamlit 应用](https://finsight-eastmoney.streamlit.app/) | 浏览器，模型功能取决于部署配置 |
+| 对照两年数据、点选季度原表、查公式、导出 CSV | [React 研究工作台](workbench/README.md) | 本地构建后可离线使用 |
+| 围绕当前指标连续追问，查看改写和引用 | [本地问答服务](workbench/research.py) | Python 服务和可用的 DeepSeek 密钥 |
+| 追踪版本差异、失败样例和验收结果 | [更新日志](CHANGELOG.md) · [详细改进记录](docs/improvement-record.md) · [复测清单](docs/verification.md) | 可直接在 GitHub 阅读 |
+
+### 2026-12-13 研究工作台更新
+
+当前分支 `feature/research-workbench` 增加了独立的研究界面。下方原有截图及在线体验对应 Streamlit。新版工作台的使用示例见 [四轮追问](docs/verification.md#conversation)。
+
+1. 在五个研究主题中选择「现金流量」。点击季度图表中的数据点，右侧定位到对应年度、季度和指标的原表单元格。
+2. 通过指标旁的 ⓘ 查看定义、公式与出处。九个指标共用同一份词典。
+3. 点击「询问 AI」，输入「为什么突然变负了」。这一专题提供年报第 17 页的管理层解释。其他自由问题可由本地服务规划检索并生成带来源的回答。
+4. 切换到「每股收益与回报」，比较基本与稀释每股收益。展开引用可核对报告年份、页码和原文。
+
+**数据范围**　两份年报共 358 页、1,321 个文本块。单元格联动已覆盖两份报告第 7 页的 9 项年度指标与 4 项分季度指标。其他页通过原文片段和 PDF 链接核对。
+
+### 在本地运行研究工作台
+
+以下命令适用于 macOS 或 Linux，需 Python 3.11+ 和 Node.js 22+。已在本分支的读者可从创建虚拟环境开始。
+
+```bash
+git clone --branch feature/research-workbench https://github.com/js25040304-ship-it/finsight-annual-report-assistant.git
+cd finsight-annual-report-assistant
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cd workbench
+python extract.py
+npm install
+npm run build
+npm test
+python -m unittest test_research
+```
+
+直接用浏览器打开生成的 `workbench/FinSight.html` 即可离线使用。启用模型问答时，在项目根目录的 `.env` 配置 `DEEPSEEK_API_KEY`，从上述工作目录运行 `python research.py`，使用它打开的本机网页。自由问答会将问题、页面主题、最近最多六轮问题摘要及相关年报片段发送给模型服务，可能产生费用。请勿提交密钥。
+
+## Streamlit 界面预览
 
 ### 研究入口
 
@@ -58,7 +100,7 @@ FinSight 将年报解析、检索、生成和原文核验整合在一个研究�
 首次打开云端应用时，Streamlit 可能需要短暂唤醒。生成回答会调用 DeepSeek API，
 实际响应时间受模型服务和网络状态影响。
 
-## 核心功能
+## Streamlit 核心功能
 
 | 功能 | 具体实现 | 用户价值 |
 |---|---|---|
@@ -199,13 +241,19 @@ DeepSeek 接收用户问题和检索证据，并按固定 JSON 结构返回：
 
 ### 5. 拒答预检
 
-在调用模型之前，系统会计算问题关键词在检索证据中的覆盖度。证据不足时直接返回：
+在调用回答模型之前，文本 RAG 会计算问题关键词在检索证据中的覆盖度。新版工作台的在线意图规划可能已先调用模型。证据不足时直接返回：
 
 > 当前年报中未找到充分依据。
 
 这一步既减少无依据回答，也避免为明显超出资料范围的问题产生不必要的 API 费用。
 
 ## 评测结果
+
+### 研究工作台验证
+
+在独立检出的 `54d3305` 上，47 项核心测试与 12 项工作台后端测试通过。前端验证覆盖 100 种报告选中状态、20 种主题与面板组合，以及口语提问、追问、词典和引文断言。静态渲染、模拟模型和真实用户任务分别记录，详见[验证方法](docs/verification.md)。
+
+### 原有文本 RAG 基线
 
 项目使用固定问题集验证检索、正式回答、引用和拒答，不只检查页面是否能够运行。
 
@@ -217,7 +265,6 @@ DeepSeek 接收用户问题和检索证据，并按固定 JSON 结构返回：
 | 引用正确 | 10 / 10 |
 | 回答完整 | 10 / 10 |
 | 无依据问题正确拒答 | 3 / 3 |
-| 自动化测试 | 47 项通过 |
 
 其中，正式问题集包含 6 道单年题和 4 道跨年题，另有 3 道拒答题。
 引用正确性和回答完整性经过逐题人工核验。以上结果只代表当前小规模测试集，
@@ -227,6 +274,8 @@ DeepSeek 接收用户问题和检索证据，并按固定 JSON 结构返回：
 [`eval/README.md`](eval/README.md)。
 
 ## 技术栈
+
+独立工作台使用 React、TypeScript、esbuild、pdfplumber 和 Python 本地 HTTP 服务。下表描述原有应用。
 
 | 层级 | 技术 | 用途 |
 |---|---|---|
@@ -242,6 +291,8 @@ DeepSeek 接收用户问题和检索证据，并按固定 JSON 结构返回：
 项目使用 Python 标准库直接请求 DeepSeek API，没有引入模型厂商 SDK。
 
 ## 项目结构
+
+工作台新增的 `workbench/` 目录及 `src/research_intent.py` 见[文件与维护说明](docs/improvement-record.md#architecture)。下面列出原有应用结构。
 
 ```text
 finsight-annual-report-assistant/
@@ -273,7 +324,7 @@ finsight-annual-report-assistant/
 两份公开原始年报 PDF 与检索索引用于线上原文页渲染和多模态研读；
 处理后的完整文本和本地 SQLite 数据库仍不提交到 GitHub。
 
-## 本地运行
+## 本地运行 Streamlit
 
 ### 环境要求
 
@@ -397,12 +448,14 @@ DEEPSEEK_VISION_MODEL = "deepseek-flash"
 
 ## 后续计划
 
+下一阶段拟引入受限的金融工具调用与逐步核验。当前的本地计算和意图规划已可用。工具自主选择、向量检索和评测看板均未交付。
+
 - 扩展为可上传或选择不同公司的年报分析工具；
 - 引入 Embedding，与当前 BM25 基线进行同测试集对照；
 - 优化复杂财务表格的跨页合并、财务口径校验与矢量图表检测；
 - 扩充问题集，分别评测检索、数值一致性、引用支持度和拒答能力；
 - 将线上反馈写入持久化存储；
-- 增加报告级摘要导出与项目说明 PDF。
+- 扩展当前的打印简报与 CSV 导出，支持更完整的研究报告。
 
 ## 相关文档
 
