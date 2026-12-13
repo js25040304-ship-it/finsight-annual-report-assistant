@@ -424,6 +424,7 @@ def call_deepseek(
     api_key: str,
     model: str = DEFAULT_DEEPSEEK_MODEL,
     timeout: int = 120,
+    system_prompt: str | None = None,
 ) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9._-]+", model):
         raise DeepSeekError("DeepSeek model name contains unsupported characters")
@@ -432,7 +433,7 @@ def call_deepseek(
         "messages": [
             {
                 "role": "system",
-                "content": (
+                "content": system_prompt or (
                     f"{SYSTEM_INSTRUCTION}\n"
                     "必须只输出一个 JSON 对象，不要输出 Markdown。JSON 格式示例："
                     '{"status":"answered","answer":"回答内容",'
