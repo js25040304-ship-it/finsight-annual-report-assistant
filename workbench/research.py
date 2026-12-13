@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src import rag
+from src import rag, financial_tools
 from src.research_intent import LABELS, plan_question
 
 INDEX = ROOT / 'data/index/bm25_index.json'
@@ -34,7 +34,19 @@ def metric_guidance(question):
     return [LIBRARY['metrics'][i] for i in selected[:3]]
 
 
-def investigate(question, context='', history=None, topic=''):
+def investigate(question, context='', history=None, topic='', emit=None):
+    steps = []
+
+    def notify(step):
+        steps.append(step)
+        if emit:
+            emit(step)
+
+    result = _investigate(question, context, history, topic, notify)
+    return dict(result, steps=steps)
+
+
+def _investigate(question, context, history, topic, emit):
     if not isinstance(topic,str) or len(topic)>100:
         raise ValueError('Invalid topic')
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 300:
@@ -66,6 +78,8 @@ def investigate(question, context='', history=None, topic=''):
         query += ' '+context
     if '现金流' in query and re.search('为什么|原因|转负|差异',query):
         query += ' 现金流量净额同比减少 重大变动的主要影响因素说明'
+    if os.getenv('DEEPSEEK_API_KEY'):
+        emit('请求模型选择研读工具')
     plan = plan_question(question, history, topic=topic)
     if not plan and topic and len(question)<=18 and ' · ' in topic:
         query += ' '+topic.split(' · ')[1]
@@ -74,6 +88,13 @@ def investigate(question, context='', history=None, topic=''):
                    '目前仅支持东方财富 2024 和 2025 年年报研读，不提供预测或买卖建议。')
         return dict(answer=message, sources=[], status=plan.intent,
                     mode=LABELS[plan.intent], context=question)
+    if plan and plan.tool != 'search_report':
+        emit('模型选择 · '+plan.tool)
+        return financial_tools.execute(plan.tool, plan.metric, plan.years, emit)
+    if re.fullmatch(r'(?:东方财富)?(?:剔除|不算)投资收益后,?2025年比2024年税前利润增长多少[?]?',question):
+        emit('匹配本地税前测算示例')
+        return financial_tools.execute('exclude_investment', '', financial_tools.YEARS, emit)
+    emit('按规划检索年报' if plan else '按原问题检索年报')
     explicit = sorted({int(y) for y in re.findall(r"20[0-9]{2}",question)})
     years = list(plan.years) if plan else (explicit or [2024,2025])
     resolved = plan.question if plan else question
@@ -102,6 +123,7 @@ def investigate(question, context='', history=None, topic=''):
     if plan and result.model=='coverage-check' and plan.query!=query:
         result = answer(query)
     evidence={e.evidence_id:e.text for e in result.evidence}
+    emit('已整理检索结果与引用' if result.status=='answered' else '未获得充分证据')
     return dict(status=result.status, answer=result.answer, context=resolved,
                 mode=LABELS[plan.intent] if plan else '原问题检索', years=years, sources=[
         dict(year=c.year,page=c.pdf_page,text=evidence[c.evidence_id],id=c.evidence_id)
@@ -123,9 +145,27 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/':
             self.reply(HTML.read_bytes(),mime='text/html')
         elif self.path=='/status':
-            self.reply({'available':bool(os.getenv('DEEPSEEK_API_KEY')), 'historyLimit':6, 'metricGuide':True, 'topicAware':True})
+            self.reply({'available':bool(os.getenv('DEEPSEEK_API_KEY')), 'historyLimit':6, 'metricGuide':True, 'topicAware':True, 'financialTools':True})
         else:
             self.reply({},404)
+
+    def stream(self, args):
+        self.send_response(200)
+        self.send_header('Content-Type','application/x-ndjson; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+
+        def send(**event):
+            self.wfile.write((json.dumps(event, ensure_ascii=False)+'\n').encode())
+            self.wfile.flush()
+
+        try:
+            result = investigate(*args, emit=lambda step: send(step=step))
+            send(result=result)
+        except ConnectionError:
+            return
+        except Exception:
+            send(error=True)
 
     def do_POST(self):
         host=f'127.0.0.1:{self.server.server_port}'
@@ -140,7 +180,10 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(length))
             if not isinstance(data,dict):
                 return self.reply({},400)
-            response=investigate(data.get('question'),data.get('context',''),data.get('history'),data.get('topic',''))
+            args=(data.get('question'),data.get('context',''),data.get('history'),data.get('topic',''))
+            if 'application/x-ndjson' in self.headers.get('Accept',''):
+                return self.stream(args)
+            response=investigate(*args)
         except ValueError:
             return self.reply({},400)
         except Exception:

@@ -197,3 +197,13 @@ nav button{padding-block:9px}
  .infoLink,.toolRail header,.toolRail .currentTopic,.toolRail .toolBody>small,.toolRail .glossary{display:none!important}
  .toolRail,.toolRail[hidden],.toolRail .brief.toolBody[hidden]{display:block!important;height:auto;position:static;border:0;overflow:visible;background:white;width:100%}
 }
+
+.brief .scenario{background:transparent;color:#244b78;border:0;padding:8px 0;text-align:left;font-size:13px;cursor:pointer}
+.brief .scenario:hover{text-decoration:underline}
+.brief .calculation{overflow-x:auto;margin:12px 0;font-variant-numeric:tabular-nums}
+.brief .calculation table{width:100%;min-width:0;border-collapse:collapse;font-size:12px}
+.brief .calculation caption{text-align:left;color:#52657d;padding-bottom:6px}
+.brief .calculation :is(th,td){padding:7px 3px;text-align:right;white-space:nowrap;border-bottom:1px solid #e0e6ee}
+.brief .calculation th:first-child{text-align:left;white-space:normal}
+.brief .calculation tbody tr:last-child{background:#f1f5fa;font-weight:600}
+.brief .evidenceList ol{padding-left:20px;line-height:1.8;font-size:13px}

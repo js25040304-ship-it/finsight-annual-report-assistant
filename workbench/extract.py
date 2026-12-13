@@ -53,4 +53,8 @@ if __name__ == '__main__':
             total = sum(Decimal(x.replace(',', '')) for x in quarter['values'])
             if total != Decimal(annual['values'][0].replace(',', '')):
                 raise ValueError(annual['name']+' quarterly sum mismatch')
+    import sys
+    sys.path.insert(0, str(HERE.parent))
+    from src.financial_tools import YEARS, execute
+    reports[2025]['example'] = execute('exclude_investment', '', YEARS, lambda step: None)
     (HERE / 'report.json').write_text(json.dumps(reports,ensure_ascii=False), encoding='utf8')

@@ -7,7 +7,42 @@ import corpus from './corpus.json'
 import reports from './report.json'
 
 type Source={year:number,page:number,text:string,id?:string}
-type Note={topic?:string,concept?:number,rewrite?:string,metric?:number,context?:string,question:string,answer:string,sources:Source[],mode:string}
+export const example='剔除投资收益后，2025年比2024年税前利润增长多少？'
+type Item={label:string,before:string,after:string,delta:string,rate:string}
+type Note={steps?:string[],table?:Item[],topic?:string,concept?:number,rewrite?:string,metric?:number,context?:string,question:string,answer:string,sources:Source[],mode:string}
+export async function readRun(response:Response,onStep:(step:string)=>void){
+ if(!response.headers.get('Content-Type')?.includes('application/x-ndjson'))return response.json()
+ const reader=response.body!.pipeThrough(new TextDecoderStream()).getReader()
+ let pending=''
+ let result
+ for(;;){
+  const {value,done}=await reader.read()
+  if(done)break
+  const lines=(pending+value).split('\n')
+  pending=lines.pop()!
+  for(const line of lines){
+   const event=JSON.parse(line)
+   if(event.error)throw Error('Run failed')
+   if(event.step)onStep(event.step)
+   if(event.result)result=event.result
+  }
+ }
+ if(pending.trim()||!result)throw Error('Incomplete run')
+ return result
+}
+
+export function Calculation({note}:{note:Note}){
+ return <>
+ {note.table?.length ? <div className="calculation">
+ <table><caption>合并利润表 · 亿元</caption>
+ <thead><tr>{['项目','2024','2025','增减额','同比'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+ <tbody>{note.table.map(r=><tr key={r.label}><th scope="row">{r.label}</th>
+ <td>{r.before}</td><td>{r.after}</td><td>{r.delta}</td><td>{r.rate}</td></tr>)}</tbody></table>
+ <small>按原始金额计算，展示时四舍五入。</small></div>:null}
+ {note.steps?.length ? <details className="evidenceList"><summary>查看执行记录 · {note.steps.length} 步</summary>
+ <ol>{note.steps.map((s,i)=><li key={i}>{s}</li>)}</ol></details>:null}
+ </>
+}
 const amount=(i:number,y:2024|2025)=>Number(reports[y].annual[i].values[0].replace(/[,%]/g,''))
 const growth=(i:number)=>(amount(i,2025)/amount(i,2024)-1)*100
 const money=(v:number)=>(v/1e8).toFixed(2)
@@ -84,7 +119,7 @@ export function EvidenceList({note,links,select}:{note:Note,links:Record<number,
  <summary>指标释义 · {library.metrics[id].name}</summary><Definition id={id}/></details>)}
  {note.metric!==undefined&&note.sources.map(s=><button key={s.year} className="cite pinpoint" onClick={()=>select(note.metric!,s.year as 2024|2025)}>定位 {s.year} 年原表</button>)}
  {pages.size>0&&<details className="evidenceList" open={note.mode==='原文检索'}>
- <summary>查看年报原文 · {pages.size} 页</summary>
+ <summary>{note.table?'核对年报数据':'查看年报原文'} · {pages.size} 页</summary>
  {Array.from(pages.entries()).map(([key,rows])=>{
    const s=rows[0]
    return <div className="passage" key={key}>
@@ -130,6 +165,7 @@ export function Overview({group,select}:{group:number,select:Selection}){
 type ToolProps={id:number,group:number,theme:string,term:number,quarter:number,year:number,
  panel:Panel,close:()=>void,select:Selection,links:Record<number,string>}
 export function Research({id,group,theme,term,quarter,year,panel,close,select,links}:ToolProps){
+ const [progress,setProgress]=useState('')
  const [oldServer,setOldServer]=useState(false)
  const [outdated,setOutdated]=useState(false)
  const [live,setLive]=useState(false),[busy,setBusy]=useState(false)
@@ -137,7 +173,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  const [error,setError]=useState('')
  useEffect(()=>{
   if(location.hostname==='127.0.0.1')fetch('/status').then(r=>r.json()).then(x=>{
-    setOldServer(!x.topicAware)
+    setOldServer(!x.financialTools)
     setOutdated(x.historyLimit!==6)
     setLive(x.available===true&&x.historyLimit===6)
   }).catch(()=>{})
@@ -153,8 +189,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  function add(note:Note){
   setError('');setNotes(prev=>[{...note,topic},...prev])
  }
- async function submit(){
-  const question=query.trim()
+ async function submit(question=query.trim()){
   if(!question||busy)return
   setError('')
   const prior=notes[0]?.topic===topic?notes:[]
@@ -162,7 +197,12 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
    add({...topics[0],question,context:'东方财富2025年经营现金流净额为何转负',mode:'年报解读'})
    setQuery('');return
   }
-  const fact=localAnswer(question,prior)
+  if(!live&&question===example){
+   const result=reports[2025].example
+   add({...result,question,mode:result.status==='answered'?'离线预计算 · 税前情景':'核验未通过'})
+   setQuery('');return
+  }
+  const fact=question===example?null:localAnswer(question,prior)
   if(fact){
    add({...fact,question})
    setQuery('');return
@@ -172,15 +212,15 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
    add({question,sources,mode:'原文检索',answer:sources.length?'已列出匹配片段，按年份各展示最多三条。':'未找到匹配原文，试试更短的关键词。'})
    setQuery('');return
   }
-  setBusy(true)
+  setProgress('');setBusy(true)
   try{
-   const response=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(notes),topic}),signal:AbortSignal.timeout(145000)})
+   const response=await fetch('/ask',{method:'POST',headers:{Accept:'application/x-ndjson','Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(notes),topic}),signal:AbortSignal.timeout(145000)})
    if(!response.ok)throw Error()
-   const result=await response.json()
+   const result=await readRun(response,setProgress)
    const mode=result.status==='answered'?(result.mode||'AI 分析')+' · 请核对引文'
      :result.status==='insufficient_evidence'?'证据不足':result.mode
    const rewrite=result.years&&result.context!==question?result.context:undefined
-   add({question,answer:result.answer,sources:result.sources,context:result.context,mode,rewrite})
+   add({question,answer:result.answer,sources:result.sources,context:result.context,steps:result.steps,table:result.table,mode,rewrite})
    setQuery('')
   }catch{setError('暂时无法生成回答。问题已保留，请检查模型服务或改用原文检索。')}
   finally{setBusy(false)}
@@ -193,18 +233,21 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  <section className="brief toolBody" hidden={panel!=='ai'}>
  <small>当前研读</small><strong className="currentTopic">{topic}</strong>
  <div className="questions">{orders[group].map(i=><button key={i} disabled={busy} onClick={()=>add({...topics[i],mode:'年报解读'})}>{topics[i].question}<ArrowRight/></button>)}</div>
+ <button className="scenario" disabled={busy} onClick={()=>submit(example)}>测算 · 剔除投资收益后，税前利润增长多少？</button>
+ {busy&&<small role="status">{progress||'正在连接研读服务…'}</small>}
  <form onSubmit={e=>{e.preventDefault();submit()}}>
  <input maxLength={300} value={query} onChange={e=>setQuery(e.target.value)} disabled={busy} aria-label={live?'研究问题':'检索关键词'} placeholder={live?'向两份年报提问…':'问指标或搜原文，例如「ROE 怎么算」'}/>
  <button disabled={busy||!query.trim()}>{busy?'正在研读…':live?'提问':'检索'}</button>
  </form>
  <small className="hint">{outdated?'仍在使用旧服务。请在终端按 Control+C，再重新运行 FinSight.command 开启多轮追问。':live?'指标释义、常用数据和盈利分析在本地处理，其他问题、当前主题、最近六轮问题摘要和相关原文会发送至 DeepSeek':'离线模式 · 使用 FinSight.command 启动并配置 DeepSeek 后可自由提问'}</small>
- {oldServer&&live&&<div><small>请重启 FinSight.command，让在线提问自动关联当前研究主题。</small></div>}
+ {oldServer&&live&&<div><small>请重启 FinSight.command，启用财务计算与执行记录。</small></div>}
  {error&&<div role="alert">{error} <button onClick={()=>setLive(false)}>切换检索</button></div>}
  <div aria-live="polite">{notes.map((n,k)=><details key={notes.length-k} open={k===0}>
  <summary>{n.question} <small>{n.mode}</small></summary>
  {n.topic&&<small className="noteTopic">{n.topic}</small>}
  {n.rewrite&&<small>本次研读 · {n.rewrite}</small>}
- <p>{n.answer}</p>
+ <p style={{whiteSpace:"pre-line"}}>{n.answer}</p>
+ <Calculation note={n}/>
  <EvidenceList note={n} links={links} select={select}/>
  </details>)}</div>
  {notes.length>0&&<button className="reset" disabled={busy} onClick={()=>setNotes([])}>清空研究记录</button>}

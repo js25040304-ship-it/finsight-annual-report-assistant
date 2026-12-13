@@ -124,3 +124,83 @@ class TopicTests(unittest.TestCase):
         self.assertEqual(payload['active_topic'],topic)
         self.assertEqual(payload['question'],'为什么变负了')
         self.assertEqual(result['years'],[2025])
+
+
+@patch.dict('os.environ', {'DEEPSEEK_API_KEY':'test-only'})
+class ToolTests(unittest.TestCase):
+    sample = '剔除投资收益后，2025年比2024年税前利润增长多少？'
+
+    def test_native_call(self):
+        call = dict(type='function',function=dict(name='exclude_investment',arguments='{}'))
+        events = []
+        with patch('urllib.request.urlopen') as http:
+            http.return_value.__enter__.return_value.read.return_value = json.dumps(
+                dict(choices=[dict(message=dict(tool_calls=[call]))])).encode()
+            result = investigate(self.sample, emit=events.append)
+            payload = json.loads(http.call_args.args[0].data)
+            self.assertEqual(len(payload['tools']),4)
+            self.assertNotIn('response_format',payload)
+            http.assert_called_once()
+        self.assertIn('模型选择 · exclude_investment',events)
+        self.assertEqual(events,result['steps'])
+        self.assertEqual(result['table'][-1],dict(label='剔除后税前利润',before='78.71',
+                         after='113.66',delta='34.96',rate='44.41%'))
+        self.assertEqual([(s['year'],s['page']) for s in result['sources']],
+                         [(2024,74),(2024,75),(2025,74),(2025,75)])
+        self.assertIn('无法据此',result['answer'])
+
+    def test_followup(self):
+        with patch.object(rag,'call_deepseek',return_value=dict(_tool='exclude_investment',arguments={})):
+            r=investigate('那如果不算投资收益呢？',history=['2025年与2024年归母净利润增长原因'])
+            self.assertIn('44.41%',r['answer'])
+
+    def test_lookup_compare(self):
+        with patch.object(rag,'call_deepseek',side_effect=[
+                dict(_tool='get_financial_metric',arguments=dict(year=2024,metric='投资收益')),
+                dict(_tool='compare_years',arguments=dict(metric='投资收益'))]):
+            self.assertIn('31.66',investigate('2024年投资收益是多少')['answer'])
+            self.assertEqual(investigate('对比两年投资收益')['table'][0]['delta'],'-5.16')
+
+    def test_reject_wrong_calls(self):
+        from src.research_intent import parse_call
+        for q,tool,args in [
+            ('2024年投资收益','get_financial_metric',dict(year=2025,metric='投资收益')),
+            ('2024年投资收益','get_financial_metric',dict(year=2024,metric='利润总额')),
+            ('2024年投资收益','get_financial_metric',dict(year=2024,metric='投资收益',amount=2)),
+            ('某银行投资收益','compare_years',dict(metric='投资收益')),
+            ('一季度投资收益','compare_years',dict(metric='投资收益')),
+            ('剔除投资收益后净利润','exclude_investment',{}),
+            (self.sample,'exclude_investment',dict(amount=20)),
+            (self.sample,'eval',{})]:
+            self.assertIsNone(parse_call(dict(_tool=tool,arguments=args),q,[]))
+
+    def test_inconsistent_pdf(self):
+        from src import financial_tools as ft
+        get=ft.get_financial_metric
+        def changed(y,k):
+            r=get(y,k)
+            return ft.Row(r.current,r.prior+1) if y==2025 and k=='投资收益' else r
+        with patch.object(ft,'get_financial_metric',side_effect=changed):
+            r=ft.execute('exclude_investment','',ft.YEARS,lambda s:None)
+            self.assertNotIn('table',r)
+            self.assertEqual(r['status'],'insufficient_evidence')
+            self.assertIn('不一致',r['answer'])
+
+    def test_stream(self):
+        import io
+        from research import Handler
+        from unittest.mock import Mock
+        server=Mock(wfile=io.BytesIO())
+        with patch('research.plan_question',return_value=None):
+            Handler.stream(server,(self.sample,))
+        frames=[json.loads(line) for line in server.wfile.getvalue().splitlines()]
+        self.assertEqual([f['step'] for f in frames[:-1]],frames[-1]['result']['steps'])
+        self.assertIn('44.41%',frames[-1]['result']['answer'])
+
+    def test_bad_native_payloads(self):
+        from src.research_intent import plan_question
+        for msg in [dict(tool_calls=[{},{}]),dict(content='{"_tool":"exclude_investment","arguments":{}}')]:
+            with patch('urllib.request.urlopen') as http:
+                http.return_value.__enter__.return_value.read.return_value=json.dumps(
+                    dict(choices=[dict(message=msg)])).encode()
+                self.assertIsNone(plan_question(self.sample,[]))

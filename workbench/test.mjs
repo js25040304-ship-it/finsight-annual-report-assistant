@@ -147,3 +147,21 @@ for(const [initialGroup,group] of groups.entries()){
  }
 }
 console.log('5 themes × 4 panel states passed')
+
+const {readRun,Calculation}=notes.exports
+const offline=reports[2025].example
+assert.equal(offline.table[2].rate,'44.41%')
+const table=renderToStaticMarkup(createElement(Calculation,{note:offline}))
+assert.match(table,/34.96/)
+assert.doesNotMatch(table,/执行记录/)
+const headers={'Content-Type':'application/x-ndjson'}
+const bytes=new TextEncoder().encode('{"step":"核对"}\n{"result":{"status":"answered"}}\n')
+const steps=[]
+const frames=new ReadableStream({start(c){for(const b of bytes)c.enqueue(Uint8Array.of(b));c.close()}})
+assert.equal((await readRun(new Response(frames,{headers}),s=>steps.push(s))).status,'answered')
+assert.deepEqual(steps,['核对'])
+for(const msg of ['{"error":true}\n','{"step":"开始"}\n']){
+ await assert.rejects(readRun(new Response(msg,{headers}),()=>{}))
+}
+assert.equal((await readRun(Response.json({status:'legacy'}),()=>{})).status,'legacy')
+console.log('Calculation and streamed progress tests passed')

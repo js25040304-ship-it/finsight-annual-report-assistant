@@ -425,6 +425,7 @@ def call_deepseek(
     model: str = DEFAULT_DEEPSEEK_MODEL,
     timeout: int = 120,
     system_prompt: str | None = None,
+    tools: list[dict] | None = None,
 ) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9._-]+", model):
         raise DeepSeekError("DeepSeek model name contains unsupported characters")
@@ -448,6 +449,9 @@ def call_deepseek(
         "temperature": 0,
         "max_tokens": 2048,
     }
+    if tools:
+        payload.pop("response_format")
+        payload.update(tools=tools, tool_choice="auto")
     request = urllib.request.Request(
         "https://api.deepseek.com/chat/completions",
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -474,13 +478,22 @@ def call_deepseek(
         choice = response_data["choices"][0]
         if choice.get("finish_reason") == "length":
             raise DeepSeekError("DeepSeek response was truncated")
+        calls = choice["message"].get("tool_calls")
+        if tools and calls:
+            if not isinstance(calls, list) or len(calls) != 1 or calls[0]["type"] != "function":
+                raise DeepSeekError("Expected one tool call")
+            function = calls[0]["function"]
+            return {"_tool": function["name"], "arguments": json.loads(function["arguments"])}
         content = choice["message"]["content"]
         if not content:
             raise DeepSeekError("DeepSeek returned empty content")
-        return json.loads(content)
+        parsed = json.loads(content)
+        if tools and isinstance(parsed, dict) and "_tool" in parsed:
+            raise DeepSeekError("Expected a native tool call")
+        return parsed
     except DeepSeekError:
         raise
-    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
+    except (KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError) as error:
         raise DeepSeekError("DeepSeek returned an unexpected response structure") from error
 
 
