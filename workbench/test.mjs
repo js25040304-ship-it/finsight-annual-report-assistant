@@ -165,3 +165,12 @@ for(const msg of ['{"error":true}\n','{"step":"开始"}\n']){
 }
 assert.equal((await readRun(Response.json({status:'legacy'}),()=>{})).status,'legacy')
 console.log('Calculation and streamed progress tests passed')
+
+for(const [note,pages] of [[next,[52,53]],[offline,[139,141,142,143]]]){
+ assert.deepEqual(note.review.hits.map(h=>h.page),pages)
+ const reviewHTML=renderToStaticMarkup(createElement(notes.exports.ReviewPanel,{
+   review:note.review,links:{2024:'a.pdf',2025:'b.pdf'}}))
+ assert.match(reviewHTML,/本次检索未定位到/)
+ for(const page of pages)assert.ok(reviewHTML.includes('#page='+page+'"'))
+}
+console.log('Evidence review panels passed')

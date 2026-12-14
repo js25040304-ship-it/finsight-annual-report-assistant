@@ -79,7 +79,7 @@ class PlanningTests(unittest.TestCase):
     def test_bad_plan_fallback(self):
         answer=dict(status='insufficient_evidence',answer='',citations=[])
         for bad in [None,rag.DeepSeekError('timeout'),dict(intent='lookup',years=[2024],question='研发',query='研发')]:
-            with patch.object(rag,'call_deepseek',side_effect=[bad,answer]):
+            with patch.object(rag,'call_deepseek',side_effect=[bad,answer,answer]):
                 result=investigate('2025年研发人员数量')
                 self.assertEqual(result['mode'],'原问题检索')
                 self.assertEqual(result['status'],'insufficient_evidence')
@@ -204,3 +204,54 @@ class ToolTests(unittest.TestCase):
                 http.return_value.__enter__.return_value.read.return_value=json.dumps(
                     dict(choices=[dict(message=msg)])).encode()
                 self.assertIsNone(plan_question(self.sample,[]))
+
+
+@patch.dict('os.environ', {'DEEPSEEK_API_KEY':'test-only'})
+@patch('research.plan_question',return_value=None)
+class ReviewTests(unittest.TestCase):
+    refusal = dict(status='insufficient_evidence',answer='',citations=[])
+
+    def test_recovered_source(self, planner):
+        def respond(prompt,**kwargs):
+            if 'E2025-S1' not in prompt:
+                return self.refusal
+            return dict(status='answered',answer='见补查片段',citations=[dict(evidence_id='E2025-S1')])
+        with patch.object(rag,'call_deepseek',side_effect=respond) as model:
+            r=investigate('2025年研发人员数量')
+        self.assertEqual(model.call_count,2)
+        self.assertEqual(r['sources'][0]['id'],'E2025-S1')
+        self.assertEqual(r['sources'][0]['year'],2025)
+        self.assertNotIn('E2024-',model.call_args.kwargs['prompt'])
+        self.assertNotIn('E2025-S3',model.call_args.kwargs['prompt'])
+
+    def test_stop_after_one(self, planner):
+        for response in [self.refusal,rag.DeepSeekError('timeout'),
+                         dict(status='answered',answer='错误',citations=[dict(evidence_id='E2025-S99')])]:
+            with patch.object(rag,'call_deepseek',side_effect=[self.refusal,response]) as model:
+                r=investigate('2025年研发人员数量')
+            self.assertEqual(model.call_count,2)
+            self.assertEqual(r['status'],'insufficient_evidence')
+            self.assertFalse(r['sources'])
+
+    def test_no_new_evidence(self, planner):
+        with patch('research.supplement',return_value=[]), patch.object(
+                rag,'call_deepseek',return_value=self.refusal) as model:
+            r=investigate('2025年研发人员数量')
+        model.assert_called_once()
+        self.assertIn('没有新片段，停止补查',r['steps'])
+
+    def test_tax_question(self, planner):
+        with patch.object(rag,'call_deepseek') as model:
+            r=investigate('剔除投资收益后的归母净利润是多少？')
+        model.assert_not_called()
+        self.assertIn('无法可靠计算',r['answer'])
+        self.assertEqual([h['page'] for h in r['review']['hits']],[139,141,142,143])
+        self.assertEqual(len(r['review']['missing']),2)
+
+    def test_field_candidates(self, planner):
+        from src.evidence_review import review
+        result=review(dict(documents=[dict(chunk=dict(report_year=2025,pdf_page=1,
+                     text='稀释口径加权平均股数'))]),'eps')
+        self.assertIn('待核实',result['hits'][0]['label'])
+        self.assertIn('（2024）',result['missing'][0])
+        self.assertEqual(len(result['missing']),2)

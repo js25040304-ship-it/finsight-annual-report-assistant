@@ -1106,6 +1106,7 @@ def answer_question(
     log_database: Path | None = None,
     retrieval_query: str | None = None,
     require_comparison_table: bool = False,
+    supplemental_evidence: tuple[Evidence, ...] = (),
 ) -> tuple[RAGAnswer, str | None]:
     normalized_question = normalize_question(question)
     if not normalized_question:
@@ -1120,6 +1121,8 @@ def answer_question(
         years,
         top_k=top_k,
     )
+    if supplemental_evidence:
+        evidence.extend(e for e in supplemental_evidence if e.year in years)
     coverage = max(
         evidence_coverage(index, normalized_retrieval_query, evidence),
         structured_risk_coverage(normalized_question, evidence, years),

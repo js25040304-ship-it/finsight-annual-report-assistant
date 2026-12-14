@@ -57,4 +57,10 @@ if __name__ == '__main__':
     sys.path.insert(0, str(HERE.parent))
     from src.financial_tools import YEARS, execute
     reports[2025]['example'] = execute('exclude_investment', '', YEARS, lambda step: None)
+    from src.evidence_review import review
+    from src.retrieval import load_index
+    index = load_index(HERE.parent / 'data/index/bm25_index.json')
+    reports[2025]['epsReview'] = review(index, 'eps')
+    if reports[2025]['example']['status']=='answered':
+        reports[2025]['example']['review'] = review(index, 'investment')
     (HERE / 'report.json').write_text(json.dumps(reports,ensure_ascii=False), encoding='utf8')

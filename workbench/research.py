@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src import rag, financial_tools
+from src.evidence_review import review, supplement
 from src.research_intent import LABELS, plan_question
 
 INDEX = ROOT / 'data/index/bm25_index.json'
@@ -88,12 +89,31 @@ def _investigate(question, context, history, topic, emit):
                    '目前仅支持东方财富 2024 和 2025 年年报研读，不提供预测或买卖建议。')
         return dict(answer=message, sources=[], status=plan.intent,
                     mode=LABELS[plan.intent], context=question)
+    def scenario():
+        result = financial_tools.execute('exclude_investment', '', financial_tools.YEARS, emit)
+        if result['status']=='answered':
+            emit('补查投资收益明细、所得税与股东归属依据')
+            result['review'] = review(rag.load_index(INDEX), 'investment')
+            emit('尚不能核实单项税费与归属，仅展示税前情景')
+        return result
+
+    if re.fullmatch(r'(?:东方财富)?(?:202[45]年)?(?:剔除|不算|扣除|去掉)投资收益后,?(?:的)?(?:202[45]年)?(?:税后利润|归母净利润|净利润)(?:是|还剩|为|有)?多少(?:元|亿|亿元)?',question):
+        emit('核对税后测算所需的单项税费和归属信息')
+        result = scenario()
+        if result['status']=='answered':
+            result.update(mode='税后金额待核实 · 附两年税前比较',
+                          answer='无法可靠计算所问的税后金额。以下仅作税前对照。\n'+result['answer'],
+                          context=question)
+        return result
+
     if plan and plan.tool != 'search_report':
         emit('模型选择 · '+plan.tool)
+        if plan.tool=='exclude_investment':
+            return scenario()
         return financial_tools.execute(plan.tool, plan.metric, plan.years, emit)
     if re.fullmatch(r'(?:东方财富)?(?:剔除|不算)投资收益后,?2025年比2024年税前利润增长多少[?]?',question):
         emit('匹配本地税前测算示例')
-        return financial_tools.execute('exclude_investment', '', financial_tools.YEARS, emit)
+        return scenario()
     emit('按规划检索年报' if plan else '按原问题检索年报')
     explicit = sorted({int(y) for y in re.findall(r"20[0-9]{2}",question)})
     years = list(plan.years) if plan else (explicit or [2024,2025])
@@ -115,19 +135,45 @@ def _investigate(question, context, history, topic, emit):
                    '解释基本每股收益变化与稀释差额变化如何构成稀释每股收益变化。'
                    '结合归母净利润增速说明方向，不虚构股数及调整项目。')
 
-    def answer(terms):
-        return rag.answer_question(index_path=INDEX, years=years, provider='deepseek',
-                                   question=prompt, retrieval_query=terms, top_k=6)[0]
+    terms = plan.query if plan else query
 
-    result = answer(plan.query if plan else query)
-    if plan and result.model=='coverage-check' and plan.query!=query:
-        result = answer(query)
+    def answer(extra=()):
+        return rag.answer_question(index_path=INDEX, years=years, provider='deepseek',
+                                   question=prompt, retrieval_query=terms, top_k=6,
+                                   supplemental_evidence=tuple(extra))[0]
+
+    result = answer()
+    if result.status=='insufficient_evidence':
+        emit('首轮证据不足，按原问题与相关财务术语补查一次')
+        if result.model=='coverage-check' and terms!=query:
+            # Restore the user's wording when the planned query failed coverage.
+            terms = query
+            emit('规划词覆盖不足，按用户原问题重新检查')
+            try:
+                result = answer()
+            except (rag.DeepSeekError, rag.InvalidModelResponse, TimeoutError):
+                emit('重新检索未能生成有效回答，保留首轮结果')
+        else:
+            result = retry_with_evidence(result, query, years, answer, emit)
     evidence={e.evidence_id:e.text for e in result.evidence}
     emit('已整理检索结果与引用' if result.status=='answered' else '未获得充分证据')
     return dict(status=result.status, answer=result.answer, context=resolved,
                 mode=LABELS[plan.intent] if plan else '原问题检索', years=years, sources=[
         dict(year=c.year,page=c.pdf_page,text=evidence[c.evidence_id],id=c.evidence_id)
         for c in result.citations])
+
+
+def retry_with_evidence(result, query, years, answer, emit):
+    extra = supplement(rag.load_index(INDEX), result, query, years)
+    if extra:
+        emit(f'补充 {len(extra)} 个不同片段，重新核验原问题')
+        try:
+            result = answer(extra)
+        except (rag.DeepSeekError, rag.InvalidModelResponse, TimeoutError):
+            emit('补查回答未通过验证或服务不可用，保留首轮结果')
+    else:
+        emit('没有新片段，停止补查')
+    return result
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -145,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/':
             self.reply(HTML.read_bytes(),mime='text/html')
         elif self.path=='/status':
-            self.reply({'available':bool(os.getenv('DEEPSEEK_API_KEY')), 'historyLimit':6, 'metricGuide':True, 'topicAware':True, 'financialTools':True})
+            self.reply({'available':bool(os.getenv('DEEPSEEK_API_KEY')), 'historyLimit':6, 'metricGuide':True, 'topicAware':True, 'financialTools':True, 'evidenceReview':True})
         else:
             self.reply({},404)
 

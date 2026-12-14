@@ -9,7 +9,8 @@ import reports from './report.json'
 type Source={year:number,page:number,text:string,id?:string}
 export const example='剔除投资收益后，2025年比2024年税前利润增长多少？'
 type Item={label:string,before:string,after:string,delta:string,rate:string}
-type Note={steps?:string[],table?:Item[],topic?:string,concept?:number,rewrite?:string,metric?:number,context?:string,question:string,answer:string,sources:Source[],mode:string}
+type Review={hits:(Source & {label:string})[],missing:string[],limit:string}
+type Note={review?:Review,steps?:string[],table?:Item[],topic?:string,concept?:number,rewrite?:string,metric?:number,context?:string,question:string,answer:string,sources:Source[],mode:string}
 export async function readRun(response:Response,onStep:(step:string)=>void){
  if(!response.headers.get('Content-Type')?.includes('application/x-ndjson'))return response.json()
  const reader=response.body!.pipeThrough(new TextDecoderStream()).getReader()
@@ -29,6 +30,19 @@ export async function readRun(response:Response,onStep:(step:string)=>void){
  }
  if(pending.trim()||!result)throw Error('Incomplete run')
  return result
+}
+
+export function ReviewPanel({review,links}:{review:Review,links:Record<number,string>}){
+ return <section className="reviewPanel">
+ <strong>补查结果</strong>
+ <p>{review.limit}</p>
+ {review.missing.length>0&&<><small>本次检索未定位到</small>
+ <ul>{review.missing.map(m=><li key={m}>{m}</li>)}</ul></>}
+ <details className="evidenceList"><summary>相关线索 · {review.hits.length} 条</summary>
+ {review.hits.map((h,i)=><div key={i} className="passage">
+ <a href={links[h.year]+'#page='+h.page} target="_blank" rel="noreferrer">{h.label} · {h.year} 年第 {h.page} 页 ↗</a>
+ <blockquote>{h.text}</blockquote></div>)}</details>
+ </section>
 }
 
 export function Calculation({note}:{note:Note}){
@@ -173,7 +187,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  const [error,setError]=useState('')
  useEffect(()=>{
   if(location.hostname==='127.0.0.1')fetch('/status').then(r=>r.json()).then(x=>{
-    setOldServer(!x.financialTools)
+    setOldServer(!x.evidenceReview)
     setOutdated(x.historyLimit!==6)
     setLive(x.available===true&&x.historyLimit===6)
   }).catch(()=>{})
@@ -197,9 +211,11 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
    add({...topics[0],question,context:'东方财富2025年经营现金流净额为何转负',mode:'年报解读'})
    setQuery('');return
   }
-  if(!live&&question===example){
+  const taxQuestion=/^(东方财富)?(202[45]年)?(剔除|不算|扣除|去掉)投资收益后[，,]?的?(202[45]年)?(税后利润|归母净利润|净利润)(是|还剩|为|有)?多少(元|亿|亿元)?[？?]?$/.test(question)
+  if(!live&&(question===example||taxQuestion)){
    const result=reports[2025].example
-   add({...result,question,mode:result.status==='answered'?'离线预计算 · 税前情景':'核验未通过'})
+   const answer=taxQuestion&&result.status==='answered'?'无法可靠计算所问的税后金额。以下仅作税前对照。\n'+result.answer:result.answer
+   add({...result,question,answer,mode:result.status==='answered'?'离线预计算 · 税前情景':'核验未通过'})
    setQuery('');return
   }
   const fact=question===example?null:localAnswer(question,prior)
@@ -214,13 +230,13 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
   }
   setProgress('');setBusy(true)
   try{
-   const response=await fetch('/ask',{method:'POST',headers:{Accept:'application/x-ndjson','Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(notes),topic}),signal:AbortSignal.timeout(145000)})
+   const response=await fetch('/ask',{method:'POST',headers:{Accept:'application/x-ndjson','Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(notes),topic}),signal:AbortSignal.timeout(265000)})
    if(!response.ok)throw Error()
    const result=await readRun(response,setProgress)
    const mode=result.status==='answered'?(result.mode||'AI 分析')+' · 请核对引文'
      :result.status==='insufficient_evidence'?'证据不足':result.mode
    const rewrite=result.years&&result.context!==question?result.context:undefined
-   add({question,answer:result.answer,sources:result.sources,context:result.context,steps:result.steps,table:result.table,mode,rewrite})
+   add({question,answer:result.answer,sources:result.sources,context:result.context,review:result.review,steps:result.steps,table:result.table,mode,rewrite})
    setQuery('')
   }catch{setError('暂时无法生成回答。问题已保留，请检查模型服务或改用原文检索。')}
   finally{setBusy(false)}
@@ -240,7 +256,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  <button disabled={busy||!query.trim()}>{busy?'正在研读…':live?'提问':'检索'}</button>
  </form>
  <small className="hint">{outdated?'仍在使用旧服务。请在终端按 Control+C，再重新运行 FinSight.command 开启多轮追问。':live?'指标释义、常用数据和盈利分析在本地处理，其他问题、当前主题、最近六轮问题摘要和相关原文会发送至 DeepSeek':'离线模式 · 使用 FinSight.command 启动并配置 DeepSeek 后可自由提问'}</small>
- {oldServer&&live&&<div><small>请重启 FinSight.command，启用财务计算与执行记录。</small></div>}
+ {oldServer&&live&&<div><small>请重启 FinSight.command，启用证据补查。</small></div>}
  {error&&<div role="alert">{error} <button onClick={()=>setLive(false)}>切换检索</button></div>}
  <div aria-live="polite">{notes.map((n,k)=><details key={notes.length-k} open={k===0}>
  <summary>{n.question} <small>{n.mode}</small></summary>
@@ -248,6 +264,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  {n.rewrite&&<small>本次研读 · {n.rewrite}</small>}
  <p style={{whiteSpace:"pre-line"}}>{n.answer}</p>
  <Calculation note={n}/>
+ {n.review&&<ReviewPanel review={n.review} links={links}/>}
  <EvidenceList note={n} links={links} select={select}/>
  </details>)}</div>
  {notes.length>0&&<button className="reset" disabled={busy} onClick={()=>setNotes([])}>清空研究记录</button>}

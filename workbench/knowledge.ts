@@ -40,6 +40,7 @@ export function knowledgeAnswer(question:string,previous=''){
  const f=(v:number)=>v.toFixed(4)
  if(!(diluted[1]>diluted[0]&&diluted[0]>0&&gap[1]>=gap[0]&&gap[0]>=0))return
  return {
+  review:reports[2025].epsReview,
   context:'东方财富2024年与2025年稀释每股收益比较',metric:5,mode:'年报数据 · 按披露值计算',
   answer:'2025 年稀释每股收益为 '+f(diluted[1])+' 元，2024 年为 '+f(diluted[0])+' 元。每股多赚了 '+f(diluted[1]-diluted[0])+' 元，同比增长 '+((diluted[1]/diluted[0]-1)*100).toFixed(2)+'%。\n基本每股收益增加了 '+f(basic[1]-basic[0])+' 元。基本与稀释每股收益的差额从 '+f(gap[0])+' 元扩大到 '+f(gap[1])+' 元，抵消了其中的 '+f(gap[1]-gap[0])+' 元。可见，基本每股收益的增长超过了新增的稀释影响。\n这些数据可以解释每股收益的变化幅度，无法单独确定具体哪项股权安排造成了稀释。',
   sources:([2024,2025] as const).map((year,k)=>({year,page:7,text:'基本每股收益 '+f(basic[k])+' 元/股，稀释每股收益 '+f(diluted[k])+' 元/股'}))

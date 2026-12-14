@@ -207,3 +207,6 @@ nav button{padding-block:9px}
 .brief .calculation th:first-child{text-align:left;white-space:normal}
 .brief .calculation tbody tr:last-child{background:#f1f5fa;font-weight:600}
 .brief .evidenceList ol{padding-left:20px;line-height:1.8;font-size:13px}
+.brief .reviewPanel{padding:12px 14px;margin:12px 0;background:#f4f7fb;border-left:2px solid #7089ab;color:#273d56;font-size:13px;line-height:1.65}
+.brief .reviewPanel p{margin:5px 0 10px;font-size:13px}
+.brief .reviewPanel ul{padding-left:17px;margin:4px 0 10px}
