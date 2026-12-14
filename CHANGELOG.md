@@ -4,6 +4,14 @@
 
 日期按 Git 提交日记录。同一天的工作按功能合并说明。下列哈希指向代码或交付物提交，尚未发布版本标签。
 
+## 2026-12-14 · 第三阶段证据补查
+
+[实现 dc8aec9](https://github.com/js25040304-ship-it/finsight-annual-report-assistant/commit/dc8aec926a36ddac7a5eadbfaabf33617abbaf96) · [改进记录](docs/improvement-record.md#phase3) · [复测](docs/verification.md#phase3)
+
+- 普通检索拒答后最多补查一轮，按年度去重，沿用证据覆盖和引用验证。
+- 稀释每股收益与投资收益测算分别展示相关附注、尚缺字段及口径限制。
+- 真实索引和模拟模型测试通过，待验证线上回答质量与额外延迟。
+
 ## 2026-12-13 · 第二阶段财务工具调用
 
 [实现 b0c48ba](https://github.com/js25040304-ship-it/finsight-annual-report-assistant/commit/b0c48ba60cde36c0ccd61f57b7a977c85f7b4d22) · [改进记录](docs/improvement-record.md#financial-tools) · [复测](docs/verification.md#phase2)
