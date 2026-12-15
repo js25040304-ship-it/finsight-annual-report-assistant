@@ -4,6 +4,13 @@
 
 日期按 Git 提交日记录。同一天的工作按功能合并说明。下列哈希指向代码或交付物提交，尚未发布版本标签。
 
+## 2026-12-15 · 第五阶段 AI 评测后台
+
+[改进记录](docs/improvement-record.md#phase5) · [测试记录](docs/verification.md#phase5) · [使用说明](workbench/README.md#dashboard)
+
+- 对比三种检索方案，查看 28 个问题与年度组合、10 个历史回答及 3 个拒答样本。
+- 支持年报跳转、逐题评分、JSON 导出及恢复。独立展示本页请求耗时、用量与费用估算。
+
 ## 2026-12-15 · 第四阶段混合检索
 
 [改进记录](docs/improvement-record.md#phase4) · [逐题排名](eval/hybrid_results.csv) · [复测](docs/verification.md#phase4)
