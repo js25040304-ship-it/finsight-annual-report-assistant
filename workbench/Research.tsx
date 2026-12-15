@@ -132,7 +132,7 @@ export function EvidenceList({note,links,select}:{note:Note,links:Record<number,
  pages.size>0&&linked.slice(0,3).map(id=><details key={id} className="evidenceList">
  <summary>指标释义 · {library.metrics[id].name}</summary><Definition id={id}/></details>)}
  {note.metric!==undefined&&note.sources.map(s=><button key={s.year} className="cite pinpoint" onClick={()=>select(note.metric!,s.year as 2024|2025)}>定位 {s.year} 年原表</button>)}
- {pages.size>0&&<details className="evidenceList" open={note.mode==='原文检索'}>
+ {pages.size>0&&<details className="evidenceList" open={note.mode==='原文检索'||note.mode==='混合检索'}>
  <summary>{note.table?'核对年报数据':'查看年报原文'} · {pages.size} 页</summary>
  {Array.from(pages.entries()).map(([key,rows])=>{
    const s=rows[0]
@@ -180,6 +180,7 @@ type ToolProps={id:number,group:number,theme:string,term:number,quarter:number,y
  panel:Panel,close:()=>void,select:Selection,links:Record<number,string>}
 export function Research({id,group,theme,term,quarter,year,panel,close,select,links}:ToolProps){
  const [progress,setProgress]=useState('')
+ const [hybrid,setHybrid]=useState(false)
  const [oldServer,setOldServer]=useState(false)
  const [outdated,setOutdated]=useState(false)
  const [live,setLive]=useState(false),[busy,setBusy]=useState(false)
@@ -187,7 +188,8 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  const [error,setError]=useState('')
  useEffect(()=>{
   if(location.hostname==='127.0.0.1')fetch('/status').then(r=>r.json()).then(x=>{
-    setOldServer(!x.evidenceReview)
+    setHybrid(x.hybrid===true)
+    setOldServer(!x.hybrid)
     setOutdated(x.historyLimit!==6)
     setLive(x.available===true&&x.historyLimit===6)
   }).catch(()=>{})
@@ -223,6 +225,17 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
    add({...fact,question})
    setQuery('');return
   }
+  if(!live&&hybrid){
+   setProgress('正在本地检索年报…');setBusy(true)
+   try{
+    const response=await fetch('/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question}),signal:AbortSignal.timeout(15000)})
+    if(!response.ok)throw Error()
+    const sources=await response.json()
+    add({question,sources,mode:'混合检索',answer:sources.length?'以下是相关段落，每年最多五条。请核对报表范围和金额。':'未找到相关段落，请检查年份或换个关键词。'})
+    setQuery('');return
+   }catch{setHybrid(false)}
+   finally{setBusy(false)}
+  }
   if(!live){
    const sources=search(question)
    add({question,sources,mode:'原文检索',answer:sources.length?'已列出匹配片段，按年份各展示最多三条。':'未找到匹配原文，试试更短的关键词。'})
@@ -255,8 +268,8 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  <input maxLength={300} value={query} onChange={e=>setQuery(e.target.value)} disabled={busy} aria-label={live?'研究问题':'检索关键词'} placeholder={live?'向两份年报提问…':'问指标或搜原文，例如「ROE 怎么算」'}/>
  <button disabled={busy||!query.trim()}>{busy?'正在研读…':live?'提问':'检索'}</button>
  </form>
- <small className="hint">{outdated?'仍在使用旧服务。请在终端按 Control+C，再重新运行 FinSight.command 开启多轮追问。':live?'指标释义、常用数据和盈利分析在本地处理，其他问题、当前主题、最近六轮问题摘要和相关原文会发送至 DeepSeek':'离线模式 · 使用 FinSight.command 启动并配置 DeepSeek 后可自由提问'}</small>
- {oldServer&&live&&<div><small>请重启 FinSight.command，启用证据补查。</small></div>}
+ <small className="hint">{outdated?'仍在使用旧服务。请在终端按 Control+C，再重新运行 FinSight.command 开启多轮追问。':live?'指标释义、常用数据和盈利分析在本地处理，其他问题、当前主题、最近六轮问题摘要和相关原文会发送至 DeepSeek':hybrid?'本地混合检索 · 按年度查找年报原文，无需 API。':'离线模式 · 使用 FinSight.command 启动并配置 DeepSeek 后可自由提问'}</small>
+ {oldServer&&live&&<div><small>请重启 FinSight.command，启用混合检索。</small></div>}
  {error&&<div role="alert">{error} <button onClick={()=>setLive(false)}>切换检索</button></div>}
  <div aria-live="polite">{notes.map((n,k)=><details key={notes.length-k} open={k===0}>
  <summary>{n.question} <small>{n.mode}</small></summary>

@@ -209,6 +209,7 @@ def build_evidence(
     years: Iterable[int],
     *,
     top_k: int = DEFAULT_TOP_K,
+    hybrid: bool = False,
 ) -> list[Evidence]:
     is_risk_question = "风险" in question
     if is_risk_question:
@@ -250,7 +251,11 @@ def build_evidence(
                 )
         return evidence
 
-    grouped = search_by_year(index, question, years, top_k=top_k)
+    if hybrid:
+        from src.hybrid import hybrid_search
+        grouped = {y: hybrid_search(index, question, y, top_k) for y in years}
+    else:
+        grouped = search_by_year(index, question, years, top_k=top_k)
     evidence: list[Evidence] = []
     for year, results in grouped.items():
         for rank, result in enumerate(results[:top_k], start=1):
@@ -1107,6 +1112,7 @@ def answer_question(
     retrieval_query: str | None = None,
     require_comparison_table: bool = False,
     supplemental_evidence: tuple[Evidence, ...] = (),
+    hybrid: bool = False,
 ) -> tuple[RAGAnswer, str | None]:
     normalized_question = normalize_question(question)
     if not normalized_question:
@@ -1119,6 +1125,7 @@ def answer_question(
         index,
         normalized_retrieval_query,
         years,
+        hybrid=hybrid,
         top_k=top_k,
     )
     if supplemental_evidence:

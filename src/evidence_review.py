@@ -74,7 +74,7 @@ def supplement(index, result, question, years):
     seen = {(e.year,e.text.strip()) for e in result.evidence}
     counts = dict.fromkeys(years,0)
     additions = []
-    for e in rag.build_evidence(index,terms,years,top_k=10):
+    for e in rag.build_evidence(index,terms,years,top_k=10,hybrid=True):
         key = (e.year,e.text.strip())
         if e.year not in counts or counts[e.year]>=2 or key in seen:
             continue

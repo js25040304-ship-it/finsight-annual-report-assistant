@@ -255,3 +255,21 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('待核实',result['hits'][0]['label'])
         self.assertIn('（2024）',result['missing'][0])
         self.assertEqual(len(result['missing']),2)
+
+
+class LocalSearchTests(unittest.TestCase):
+    def test_without_key(self):
+        from research import search_passages
+        with patch.object(rag,'call_deepseek') as model:
+            rows=search_passages('2025年技术开发花了多少钱')
+            self.assertEqual(rows[0]['page'],16)
+            self.assertEqual({r['year'] for r in rows},{2025})
+            self.assertEqual(search_passages('2023年研发投入'),[])
+            model.assert_not_called()
+
+    @patch.dict('os.environ',{'DEEPSEEK_API_KEY':'test-only'})
+    def test_mapped_question_passes_coverage(self):
+        reply=dict(status='answered',answer='核对第七页',citations=[dict(evidence_id='E2024-1')])
+        with patch('research.plan_question',return_value=None),patch.object(rag,'call_deepseek',return_value=reply):
+            result=investigate('2024年赚了多少钱')
+        self.assertEqual(result['sources'][0]['page'],7)

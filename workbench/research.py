@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src import rag, financial_tools
+from src.hybrid import hybrid_search, standalone_terms
 from src.evidence_review import review, supplement
 from src.research_intent import LABELS, plan_question
 
@@ -135,11 +136,16 @@ def _investigate(question, context, history, topic, emit):
                    '解释基本每股收益变化与稀释差额变化如何构成稀释每股收益变化。'
                    '结合归母净利润增速说明方向，不虚构股数及调整项目。')
 
-    terms = plan.query if plan else query
+    mapped = standalone_terms(question) if not plan and not context else ''
+    if mapped:
+        emit('按财务口径检索 · '+mapped)
+    terms = plan.query if plan else (mapped or query)
 
     def answer(extra=()):
+        if '风险' not in terms:
+            emit('按年度检索 · BM25 与本地语义向量')
         return rag.answer_question(index_path=INDEX, years=years, provider='deepseek',
-                                   question=prompt, retrieval_query=terms, top_k=6,
+                                   question=prompt, retrieval_query=terms, top_k=6, hybrid=True,
                                    supplemental_evidence=tuple(extra))[0]
 
     result = answer()
@@ -176,6 +182,21 @@ def retry_with_evidence(result, query, years, answer, emit):
     return result
 
 
+def search_passages(question):
+    if not isinstance(question,str) or not 1<=len(question.strip())<=300:
+        raise ValueError('Invalid question')
+    years = {int(y) for y in re.findall(r'20[0-9]{2}',question)} or {2024,2025}
+    if not years.issubset(financial_tools.YEARS):
+        return []
+    index = rag.load_index(INDEX)
+    passages = []
+    for year in sorted(years,reverse=True):
+        for item in hybrid_search(index,question,year,5):
+            c=item.chunk
+            passages.append(dict(year=year,page=c['pdf_page'],text=c['text']))
+    return passages
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200, mime='application/json'):
         body=data if isinstance(data,bytes) else json.dumps(data).encode()
@@ -191,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/':
             self.reply(HTML.read_bytes(),mime='text/html')
         elif self.path=='/status':
-            self.reply({'available':bool(os.getenv('DEEPSEEK_API_KEY')), 'historyLimit':6, 'metricGuide':True, 'topicAware':True, 'financialTools':True, 'evidenceReview':True})
+            self.reply({'available':bool(os.getenv('DEEPSEEK_API_KEY')), 'historyLimit':6, 'metricGuide':True, 'topicAware':True, 'financialTools':True, 'evidenceReview':True, 'hybrid':True})
         else:
             self.reply({},404)
 
@@ -215,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         host=f'127.0.0.1:{self.server.server_port}'
-        if (self.path!='/ask' or self.headers.get('Host')!=host or
+        if (self.path not in ('/ask','/search') or self.headers.get('Host')!=host or
             self.headers.get('Origin')!='http://'+host or
             self.headers.get_content_type()!='application/json'):
             return self.reply({},403)
@@ -226,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(length))
             if not isinstance(data,dict):
                 return self.reply({},400)
+            if self.path=='/search':
+                return self.reply(search_passages(data.get('question')))
             args=(data.get('question'),data.get('context',''),data.get('history'),data.get('topic',''))
             if 'application/x-ndjson' in self.headers.get('Accept',''):
                 return self.stream(args)
