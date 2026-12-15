@@ -4,6 +4,13 @@
 
 日期按 Git 提交日记录。同一天的工作按功能合并说明。下列哈希指向代码或交付物提交，尚未发布版本标签。
 
+## 2026-12-15 · 第四阶段混合检索
+
+[改进记录](docs/improvement-record.md#phase4) · [逐题排名](eval/hybrid_results.csv) · [复测](docs/verification.md#phase4)
+
+- 本地服务支持 BM25、财务口语映射、潜在语义分析和排名融合，无需向量 API。
+- 口语开发集前五命中 13/14，原标准集维持 14/14。当前样本未显示向量通道的额外命中收益。
+
 ## 2026-12-14 · 第三阶段证据补查
 
 [实现 dc8aec9](https://github.com/js25040304-ship-it/finsight-annual-report-assistant/commit/dc8aec926a36ddac7a5eadbfaabf33617abbaf96) · [改进记录](docs/improvement-record.md#phase3) · [复测](docs/verification.md#phase3)
