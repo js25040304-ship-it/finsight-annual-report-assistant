@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src import rag, financial_tools
+from src import rag, financial_tools, usage
 from src.hybrid import hybrid_search, standalone_terms
 from src.evidence_review import review, supplement
 from src.research_intent import LABELS, plan_question
@@ -44,8 +44,9 @@ def investigate(question, context='', history=None, topic='', emit=None):
         if emit:
             emit(step)
 
-    result = _investigate(question, context, history, topic, notify)
-    return dict(result, steps=steps)
+    with usage.collect() as stats:
+        result = _investigate(question, context, history, topic, notify)
+    return dict(result, steps=steps, usage=stats)
 
 
 def _investigate(question, context, history, topic, emit):

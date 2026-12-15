@@ -273,3 +273,50 @@ class LocalSearchTests(unittest.TestCase):
         with patch('research.plan_question',return_value=None),patch.object(rag,'call_deepseek',return_value=reply):
             result=investigate('2024年赚了多少钱')
         self.assertEqual(result['sources'][0]['page'],7)
+
+
+class EvaluationTests(unittest.TestCase):
+    def test_snapshot(self):
+        from evaluation import snapshot
+        from research import ROOT
+        data=snapshot(ROOT/'eval')
+        self.assertEqual([len(data[k]) for k in ('rankings','answers','refusals')],[28,10,3])
+        self.assertEqual(sum(r['hybrid']>0 for r in data['rankings']),27)
+
+    def test_snapshot_rejects_inconsistent_rank(self):
+        import tempfile
+        from pathlib import Path
+        from research import ROOT
+        from evaluation import snapshot
+        with tempfile.TemporaryDirectory() as target:
+            for file in (ROOT/'eval').glob('*.csv'):
+                (Path(target)/file.name).write_bytes(file.read_bytes())
+            file=Path(target)/'hybrid_results.csv'
+            file.write_text(file.read_text().replace(',1,9 ', ',0,9 ',1))
+            with self.assertRaises(ValueError):
+                snapshot(Path(target))
+
+    def test_usage_isolation(self):
+        from src import usage
+        with usage.collect() as outer:
+            usage.begin()
+            usage.record(dict(prompt_tokens=100,prompt_cache_hit_tokens=40,completion_tokens=3))
+            with usage.collect() as inner:
+                usage.begin()
+                usage.record({})
+            usage.begin()
+            usage.record(dict(prompt_tokens=11,completion_tokens=8))
+        self.assertEqual(inner['missing'],1)
+        self.assertEqual(outer,dict(calls=2,prompt=111,completion=11,cached=None,missing=0))
+
+    @patch.dict('os.environ', {'DEEPSEEK_API_KEY':'test-only'})
+    def test_planner_and_answer_accounting(self):
+        def response(content):
+            return json.dumps(dict(choices=[dict(message=dict(content=json.dumps(content)))],
+                  usage=dict(prompt_tokens=250,prompt_cache_hit_tokens=100,completion_tokens=25))).encode()
+        plan=dict(intent='lookup',years=[2025],question='2025年研发人员数量',query='研发人员数量')
+        answer=dict(status='answered',answer='见原文',citations=[dict(evidence_id='E2025-1')])
+        with patch('urllib.request.urlopen') as http:
+            http.return_value.__enter__.return_value.read.side_effect=[response(plan),response(answer)]
+            result=investigate('2025年研发人员数量')
+        self.assertEqual(result['usage'],dict(calls=2,prompt=500,completion=50,cached=200,missing=0))

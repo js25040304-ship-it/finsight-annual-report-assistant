@@ -63,4 +63,6 @@ if __name__ == '__main__':
     reports[2025]['epsReview'] = review(index, 'eps')
     if reports[2025]['example']['status']=='answered':
         reports[2025]['example']['review'] = review(index, 'investment')
+    from evaluation import snapshot
+    reports[2025]['evaluation'] = snapshot(HERE.parent / 'eval')
     (HERE / 'report.json').write_text(json.dumps(reports,ensure_ascii=False), encoding='utf8')

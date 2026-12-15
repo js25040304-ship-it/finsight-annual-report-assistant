@@ -19,6 +19,7 @@ from typing import Any, Iterable
 
 import certifi
 
+from src import usage
 from src.retrieval import expand_query, load_index, search_by_year, tokenize
 
 
@@ -466,6 +467,7 @@ def call_deepseek(
         },
         method="POST",
     )
+    usage.begin()
     try:
         with urllib.request.urlopen(
             request,
@@ -480,6 +482,7 @@ def call_deepseek(
         raise DeepSeekError(f"DeepSeek request failed: {error}") from error
 
     try:
+        usage.record(response_data.get("usage"))
         choice = response_data["choices"][0]
         if choice.get("finish_reason") == "length":
             raise DeepSeekError("DeepSeek response was truncated")

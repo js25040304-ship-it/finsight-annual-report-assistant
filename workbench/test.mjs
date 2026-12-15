@@ -174,3 +174,27 @@ for(const [note,pages] of [[next,[52,53]],[offline,[139,141,142,143]]]){
  for(const page of pages)assert.ok(reviewHTML.includes('#page='+page+'"'))
 }
 console.log('Evidence review panels passed')
+
+const dashboard=await build({entryPoints:['Evaluation.tsx'],platform:'node',packages:'external',bundle:true,jsx:'automatic',write:false})
+const ev={exports:{}}
+new Function('module','require',dashboard.outputFiles[0].text)(ev,require)
+const {Dashboard,summarize,restoreGrades}=ev.exports
+assert.ok(home.includes('AI 评测后台'))
+for(const [initial,checks] of [['35.7%','92.9%','C09','未命中'],['待评','0 / 10','恢复评分','2025 年第 9 页'],['100%','3 / 3','火星'],['尚未采集','中位耗时','估算费用']].entries()){
+ const html=renderToStaticMarkup(createElement(Dashboard,{initial,links:{2024:'a.pdf',2025:'b.pdf'}}))
+ for(const key of checks)assert.ok(html.includes(key),key)
+}
+const ids=reports[2025].evaluation.answers.map(a=>a.run_id)
+assert.deepEqual(restoreGrades({answers:[{run_id:ids[0],accuracy:'yes'},{run_id:ids[1],accuracy:'no'},{run_id:'invalid',accuracy:'yes'}]},{[ids[0]]:'no'}),{restored:{[ids[0]]:'no',[ids[1]]:'no'},count:1})
+const usage={calls:2,prompt:1000,completion:200,cached:400,missing:0}
+const rates=['2','1','5']
+assert.equal(summarize([{ms:111,usage}],rates).cost,'¥0.002600')
+assert.equal(summarize([{ms:111,usage}],['','','']).cost,'待核价')
+assert.equal(summarize([{ms:111,usage:{...usage,cached:null}}],rates).cost,'待核价')
+assert.equal(summarize([{ms:111,usage:{...usage,missing:1}}],rates).cost,'用量不全')
+assert.equal(summarize([{ms:111}],rates).tokens,'—')
+assert.equal(summarize([],rates).cost,'—')
+const summary=summarize([7,2,18,4,11].map(ms=>({ms,usage})),rates)
+assert.equal(summary.p50,'7 ms')
+assert.equal(summary.p95,'18 ms')
+console.log('Dashboard views, scoring and usage tests passed')

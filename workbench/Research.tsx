@@ -1,3 +1,4 @@
+import {recordSample} from './Evaluation'
 import library from './finance.json'
 import {concepts} from './knowledge'
 import {historyFor,localAnswer} from './conversation'
@@ -226,14 +227,16 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
    setQuery('');return
   }
   if(!live&&hybrid){
+   const started=performance.now()
    setProgress('正在本地检索年报…');setBusy(true)
    try{
     const response=await fetch('/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question}),signal:AbortSignal.timeout(15000)})
     if(!response.ok)throw Error()
     const sources=await response.json()
+    recordSample({ms:performance.now()-started,route:'本地检索',usage:{calls:0,prompt:0,completion:0,cached:0,missing:0}})
     add({question,sources,mode:'混合检索',answer:sources.length?'以下是相关段落，每年最多五条。请核对报表范围和金额。':'未找到相关段落，请检查年份或换个关键词。'})
     setQuery('');return
-   }catch{setHybrid(false)}
+   }catch{recordSample({ms:performance.now()-started,route:'检索失败'});setHybrid(false)}
    finally{setBusy(false)}
   }
   if(!live){
@@ -241,17 +244,19 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
    add({question,sources,mode:'原文检索',answer:sources.length?'已列出匹配片段，按年份各展示最多三条。':'未找到匹配原文，试试更短的关键词。'})
    setQuery('');return
   }
+  const started=performance.now()
   setProgress('');setBusy(true)
   try{
    const response=await fetch('/ask',{method:'POST',headers:{Accept:'application/x-ndjson','Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(notes),topic}),signal:AbortSignal.timeout(265000)})
    if(!response.ok)throw Error()
    const result=await readRun(response,setProgress)
+   recordSample({ms:performance.now()-started,route:result.mode||result.status,usage:result.usage})
    const mode=result.status==='answered'?(result.mode||'AI 分析')+' · 请核对引文'
      :result.status==='insufficient_evidence'?'证据不足':result.mode
    const rewrite=result.years&&result.context!==question?result.context:undefined
    add({question,answer:result.answer,sources:result.sources,context:result.context,review:result.review,steps:result.steps,table:result.table,mode,rewrite})
    setQuery('')
-  }catch{setError('暂时无法生成回答。问题已保留，请检查模型服务或改用原文检索。')}
+  }catch{recordSample({ms:performance.now()-started,route:'问答失败'});setError('暂时无法生成回答。问题已保留，请检查模型服务或改用原文检索。')}
   finally{setBusy(false)}
  }
  return <div ref={rail} className="toolRail" role="complementary" hidden={panel!=='ai'&&panel!=='dictionary'}>

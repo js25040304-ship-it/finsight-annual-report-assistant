@@ -1,3 +1,4 @@
+import {Evaluation} from './Evaluation'
 import {Research,Overview,InfoButton,Panel} from './Research'
 
 import {useState, useRef, useEffect} from 'react'
@@ -61,6 +62,7 @@ function Chart({id,year,quarter,pick}:{id:number,year:Year,quarter:number,pick:(
 export function App({initialGroup=0, initialId=groups[initialGroup].ids[0], initialYear=2025 as Year, initialQuarter=-1, expanded=true, initialExact=false, initialPanel=expanded?'source' as Panel:null}){
  const [group,setGroup]=useState(initialGroup),[id,setId]=useState(initialId),[year,setYear]=useState<Year>(initialYear),[quarter,setQuarter]=useState(initialQuarter)
  const [panel,setPanel]=useState<Panel>(initialPanel)
+ const [evaluating,evaluate]=useState(false)
  const [menu,setMenu]=useState(false)
  const [term,setTerm]=useState(initialId)
  const open=panel==='source'
@@ -77,7 +79,7 @@ export function App({initialGroup=0, initialId=groups[initialGroup].ids[0], init
  function select(i:number,y:Year=2025,q=-1){
   setId(i);setYear(y);setQuarter(q);tool('source',i)
  }
- useEffect(()=>{function close(e:KeyboardEvent){if(e.key==='Escape'&&!dialog.current?.open){setPanel(null);setMenu(false)}}
+ useEffect(()=>{function close(e:KeyboardEvent){if(e.key==='Escape'&&!document.querySelector('dialog[open]')){setPanel(null);setMenu(false)}}
  window.addEventListener('keydown',close);return ()=>window.removeEventListener('keydown',close)},[])
  const [left,top,right,bottom]=entry.boxes[Math.max(quarter,0)]
  const bounds={
@@ -95,6 +97,7 @@ export function App({initialGroup=0, initialId=groups[initialGroup].ids[0], init
  <small>研究工具</small>
  <button className={panel==='ai'?'active':''} onClick={()=>tool('ai')}><MessageSquareText/>AI 研究助手</button>
  <button className={panel==='dictionary'?'active':''} onClick={()=>tool('dictionary')}><BookOpenText/>指标词典</button>
+ <button onClick={()=>{setMenu(false);evaluate(true)}}><ChartNoAxesCombined/>AI 评测后台</button>
  <small>报告原文</small>
  {[...years].reverse().map(y=><button key={y} onClick={()=>select(id,y)}><FileText/>{y} 年年度报告</button>)}
  <footer>FinSight <small>© 胡莺心</small></footer>
@@ -133,6 +136,7 @@ export function App({initialGroup=0, initialId=groups[initialGroup].ids[0], init
  <button className="preview" aria-label="查看高亮页" onClick={()=>dialog.current?.showModal()}>{paper}</button>
  <a href={links[year]+'#page=7'} target="_blank" rel="noreferrer">打开完整年报 <ArrowUpRight/></a>
  </section></aside></>}
+ {evaluating&&<Evaluation links={links} close={()=>evaluate(false)}/>}
  <dialog ref={dialog}><header className="row">{year} 年年报 · 第 7 页<button aria-label="退出放大" onClick={()=>dialog.current?.close()}><X/></button></header>{paper}</dialog>
  </div>
 }
