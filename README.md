@@ -3,6 +3,10 @@
 > 一款面向上市公司年报阅读场景的可核验分析工具。<br>
 > 当前版本聚焦东方财富（300059）2024—2025 年年度报告，由胡莺心独立完成。
 
+**[在线体验 FinSight 研究工作台](https://finsight-annual-report.pages.dev/)** · [公开版使用说明](workbench/README.md#pages)
+
+公开版提供年报核验、财务问答、税前情景测算和评测后台。Python 混合检索及 DeepSeek 自由问答需要本地服务。
+
 [更新日志](CHANGELOG.md) ·
 [改进记录](docs/improvement-record.md) ·
 [Streamlit 在线体验](https://finsight-eastmoney.streamlit.app/) ·

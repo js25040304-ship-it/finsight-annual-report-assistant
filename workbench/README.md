@@ -61,3 +61,21 @@ macOS 上在项目根目录使用已安装依赖的 .venv 和现有 .env 中的 
 从左侧「研究工具」打开「AI 评测后台」。离线可对比排名、逐题核对答案和查看拒答记录。选择回答复核，展开题目后按年报页核验。重启服务可能切换端口，先导出 JSON，在新页面的回答复核中恢复评分。
 
 耗时与成本只统计通过当前页面发往本地服务的请求。先用 FinSight.command 启动，在研究助手提交自由问题，再打开统计页。输入每百万 Token 的实际单价后查看估算。没有用量时不需要填写。导出包含当前筛选后的检索明细和全部历史问答复核记录。更新 eval 文件后，重新执行提取和构建步骤。详见[指标定义与限制](../docs/improvement-record.md#phase5)。
+
+<a id="pages"></a>
+
+## Cloudflare Pages 公开版
+
+[在线打开工作台](https://finsight-annual-report.pages.dev/)。公开版在浏览器内执行，支持指标查询、盈利追问、关键词检索、原文核验和历史评测。没有连接 Python 服务或第三方模型。浏览器内操作不会产生模型费用。
+
+在 workbench 目录使用已安装依赖的环境执行以下命令。每次只打包指定的两个文件。
+
+```sh
+python3 extract.py
+node pages.mjs
+node test.mjs
+cd ../tmp/cf-public
+python3 -m zipfile -c ../FinSight-Pages.zip index.html _headers
+```
+
+在 Cloudflare Pages 的 finsight-annual-report 项目新建生产部署，上传生成的 ZIP。采用 Direct Upload，推送 GitHub 不会自动更新线上版本。发布后刷新正式网址，核对四轮追问和评测后台。回退时在部署历史中选择上一个已验证的生产版本。

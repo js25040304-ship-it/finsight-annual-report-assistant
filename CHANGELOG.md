@@ -4,6 +4,10 @@
 
 日期按 Git 提交日记录。同一天的工作按功能合并说明。下列哈希指向代码或交付物提交，尚未发布版本标签。
 
+## 2026-12-16 · Cloudflare Pages 首次发布
+
+[访问公开版](https://finsight-annual-report.pages.dev/) · [部署验证](docs/improvement-record.md#pages)
+
 ## 2026-12-16 · 浏览器验收与四轮追问修复
 
 [改进记录](docs/improvement-record.md#acceptance) · [验收结果](docs/verification.md#acceptance)
