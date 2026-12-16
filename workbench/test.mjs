@@ -98,7 +98,18 @@ for(const [q,expected] of [['2024年赚了多少钱','96.10'],['那25年呢？',
  dialogTurns.unshift({...result,question:q})
 }
 assert.deepEqual(historyFor(dialogTurns),['2024年归母净利润','2025年归母净利润','2025年与2024年归母净利润增长原因'])
-assert.equal(localAnswer('那如果不算投资收益呢？',dialogTurns),undefined)
+for(const q of ['那如果不算投资收益呢？','剔除投资收益后呢','如果去掉投资收益的话']){
+ const note=localAnswer(q,dialogTurns)
+ assert.match(note.answer,/归母净利润.*税前利润/)
+ assert.equal(note.table[2].rate,'44.41%')
+ assert.deepEqual(note.sources.map(s=>s.page),[74,75,74,75])
+}
+assert.equal(localAnswer('那如果不算投资收益呢？',[]),undefined)
+assert.equal(localAnswer('那如果不算投资收益呢？',dialogTurns.slice(1)),undefined)
+assert.equal(localAnswer('不算投资收益后每股收益呢？',dialogTurns),undefined)
+const scoped=dialogTurns.map((n,i)=>({...n,topic:i===1?'现金流':'盈利'}))
+assert.deepEqual(turns.exports.currentTurns(scoped,'现金流'),[])
+assert.deepEqual(historyFor(turns.exports.currentTurns(scoped,'盈利')),['2025年与2024年归母净利润增长原因'])
 assert.equal(localAnswer('为什么多了这么多？',[]),undefined)
 assert.deepEqual(historyFor(Array.from({length:9},(_,i)=>({question:String(i)}))),['5','4','3','2','1','0'])
 console.log('Conversation tests passed')

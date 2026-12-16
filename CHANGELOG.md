@@ -4,6 +4,13 @@
 
 日期按 Git 提交日记录。同一天的工作按功能合并说明。下列哈希指向代码或交付物提交，尚未发布版本标签。
 
+## 2026-12-16 · 浏览器验收与四轮追问修复
+
+[改进记录](docs/improvement-record.md#acceptance) · [验收结果](docs/verification.md#acceptance)
+
+- 修复无密钥时第四轮追问回到普通检索的问题，复用已核对的税前测算。
+- 将本地与在线历史限制在最近连续的同一主题、指标和季度范围，保留历史记录供查阅。
+
 ## 2026-12-15 · 第五阶段 AI 评测后台
 
 [改进记录](docs/improvement-record.md#phase5) · [测试记录](docs/verification.md#phase5) · [使用说明](workbench/README.md#dashboard)

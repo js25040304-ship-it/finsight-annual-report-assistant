@@ -32,7 +32,9 @@ FinSight 将年报解析、检索、生成和原文核验整合在一个研究�
 | 围绕当前指标连续追问，查看改写和引用 | [本地问答服务](workbench/research.py) | Python 服务和可用的 DeepSeek 密钥 |
 | 追踪版本差异、失败样例和验收结果 | [更新日志](CHANGELOG.md) · [详细改进记录](docs/improvement-record.md) · [复测清单](docs/verification.md) | 可直接在 GitHub 阅读 |
 
-### 2026-12-15 研究工作台更新
+### 2026-12-16 研究工作台更新
+
+同一研究主题内，连续询问两年盈利、增长原因和剔除投资收益后的变化，四轮均可在本地完成。最后一轮明确区分归母净利润与税前情景。[浏览器验收记录](docs/verification.md#acceptance)
 
 当前分支 `feature/research-workbench` 增加了独立的研究界面。下方原有截图及在线体验对应 Streamlit。新版工作台的使用示例见 [四轮追问](docs/verification.md#conversation)。
 

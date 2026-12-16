@@ -1,7 +1,7 @@
 import {recordSample} from './Evaluation'
 import library from './finance.json'
 import {concepts} from './knowledge'
-import {historyFor,localAnswer} from './conversation'
+import {currentTurns,historyFor,localAnswer} from './conversation'
 import {useEffect,useState,useRef} from 'react'
 import {ArrowRight,Printer,Info,X} from 'lucide-react'
 import corpus from './corpus.json'
@@ -209,7 +209,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  async function submit(question=query.trim()){
   if(!question||busy)return
   setError('')
-  const prior=notes[0]?.topic===topic?notes:[]
+  const prior=currentTurns(notes,topic)
   if(id===3&&quarter<0&&/^(那)?(为啥|为什么|怎么)(会)?(突然)?(变成负数|变负|转负)(了)?[呢吗?？。]*$/.test(question)){
    add({...topics[0],question,context:'东方财富2025年经营现金流净额为何转负',mode:'年报解读'})
    setQuery('');return
@@ -247,7 +247,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
   const started=performance.now()
   setProgress('');setBusy(true)
   try{
-   const response=await fetch('/ask',{method:'POST',headers:{Accept:'application/x-ndjson','Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(notes),topic}),signal:AbortSignal.timeout(265000)})
+   const response=await fetch('/ask',{method:'POST',headers:{Accept:'application/x-ndjson','Content-Type':'application/json'},body:JSON.stringify({question,history:historyFor(prior),topic}),signal:AbortSignal.timeout(265000)})
    if(!response.ok)throw Error()
    const result=await readRun(response,setProgress)
    recordSample({ms:performance.now()-started,route:result.mode||result.status,usage:result.usage})
@@ -273,7 +273,7 @@ export function Research({id,group,theme,term,quarter,year,panel,close,select,li
  <input maxLength={300} value={query} onChange={e=>setQuery(e.target.value)} disabled={busy} aria-label={live?'研究问题':'检索关键词'} placeholder={live?'向两份年报提问…':'问指标或搜原文，例如「ROE 怎么算」'}/>
  <button disabled={busy||!query.trim()}>{busy?'正在研读…':live?'提问':'检索'}</button>
  </form>
- <small className="hint">{outdated?'仍在使用旧服务。请在终端按 Control+C，再重新运行 FinSight.command 开启多轮追问。':live?'指标释义、常用数据和盈利分析在本地处理，其他问题、当前主题、最近六轮问题摘要和相关原文会发送至 DeepSeek':hybrid?'本地混合检索 · 按年度查找年报原文，无需 API。':'离线模式 · 使用 FinSight.command 启动并配置 DeepSeek 后可自由提问'}</small>
+ <small className="hint">{outdated?'仍在使用旧服务。请在终端按 Control+C，再重新运行 FinSight.command 开启多轮追问。':live?'指标释义、常用数据和盈利分析在本地处理，其他问题、当前主题、同主题最近六轮问题摘要和相关原文会发送至 DeepSeek':hybrid?'本地混合检索 · 按年度查找年报原文，无需 API。':'离线模式 · 使用 FinSight.command 启动并配置 DeepSeek 后可自由提问'}</small>
  {oldServer&&live&&<div><small>请重启 FinSight.command，启用混合检索。</small></div>}
  {error&&<div role="alert">{error} <button onClick={()=>setLive(false)}>切换检索</button></div>}
  <div aria-live="polite">{notes.map((n,k)=><details key={notes.length-k} open={k===0}>
